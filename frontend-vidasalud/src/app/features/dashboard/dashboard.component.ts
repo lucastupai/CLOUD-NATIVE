@@ -142,7 +142,7 @@ export class DashboardComponent implements OnInit {
   }
 
   private async loadRoles(): Promise<void> {
-    const roles = await this.auth.getRoles().catch(() => []);
+    const roles: string[] = await this.auth.getRoles().catch(() => [] as string[]);
     this.rolesText = roles.length ? roles.join(' · ') : 'Usuario autenticado';
     if (roles.includes('ADMIN') || roles.includes('RECEPCIONISTA')) {
       this.analyticsService.getSummary().subscribe({
