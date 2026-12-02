@@ -62,7 +62,7 @@ public class SecurityConfig {
                           @Value("${security.jwt.audience}") String audience) {
         NimbusJwtDecoder decoder = (NimbusJwtDecoder) JwtDecoders.fromIssuerLocation(issuer);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuer),
+                JwtValidators.createDefault(),
                 new AudienceValidator(audience)
         ));
         return decoder;
