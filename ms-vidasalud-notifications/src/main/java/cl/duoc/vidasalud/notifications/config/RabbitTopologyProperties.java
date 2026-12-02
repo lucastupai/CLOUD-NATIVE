@@ -20,18 +20,19 @@ public record RabbitTopologyProperties(
             String admission,
             String admissionDlq,
             String record,
-            String recordDlq
+            String recordDlq,
+            String audit,
+            String auditDlq
     ) {}
 
     public record RoutingKeys(
             String emailDirect,
-            String emailTopic,
             String emailDlq,
             String admissionDirect,
-            String admissionTopic,
             String admissionDlq,
             String recordDirect,
-            String recordTopic,
-            String recordDlq
+            String recordDlq,
+            String auditTopic,
+            String auditDlq
     ) {}
 }

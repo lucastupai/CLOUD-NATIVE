@@ -1,0 +1,17 @@
+server:
+  port: 8087
+spring:
+  application:
+    name: ms-vidasalud-kafka-admin
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    admin:
+      fail-fast: false
+vidasalud:
+  admin:
+    api-key: ${KAFKA_ADMIN_KEY:vidasalud-admin-local-2026-key}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

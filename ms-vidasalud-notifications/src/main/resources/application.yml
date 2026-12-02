@@ -14,6 +14,19 @@ spring:
         prefetch: 5
         retry:
           enabled: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    admin:
+      fail-fast: false
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
 vidasalud:
   rabbit:
     dlq-auto-startup: ${RABBITMQ_DLQ_AUTO_STARTUP:false}
@@ -28,16 +41,23 @@ vidasalud:
       admission-dlq: ${RABBITMQ_QUEUE_ADMISSION_DLQ:q.cmd.admission.dlq}
       record: ${RABBITMQ_QUEUE_RECORD:q.cmd.record}
       record-dlq: ${RABBITMQ_QUEUE_RECORD_DLQ:q.cmd.record.dlq}
+      audit: ${RABBITMQ_QUEUE_AUDIT:q.evt.appointments.audit}
+      audit-dlq: ${RABBITMQ_QUEUE_AUDIT_DLQ:q.evt.appointments.audit.dlq}
     routing-keys:
       email-direct: ${RABBITMQ_KEY_EMAIL_DIRECT:email.send}
-      email-topic: ${RABBITMQ_KEY_EMAIL_TOPIC:email.*}
       email-dlq: ${RABBITMQ_KEY_EMAIL_DLQ:email.dlq}
       admission-direct: ${RABBITMQ_KEY_ADMISSION_DIRECT:admission.ticket}
-      admission-topic: ${RABBITMQ_KEY_ADMISSION_TOPIC:admission.#}
       admission-dlq: ${RABBITMQ_KEY_ADMISSION_DLQ:admission.dlq}
       record-direct: ${RABBITMQ_KEY_RECORD_DIRECT:record.gen}
-      record-topic: ${RABBITMQ_KEY_RECORD_TOPIC:record.*}
       record-dlq: ${RABBITMQ_KEY_RECORD_DLQ:record.dlq}
+      audit-topic: ${RABBITMQ_KEY_AUDIT_TOPIC:appointment.#}
+      audit-dlq: ${RABBITMQ_KEY_AUDIT_DLQ:audit.dlq}
+  kafka:
+    enabled: ${KAFKA_ENABLED:true}
+    topics:
+      appointments-events: ${KAFKA_TOPIC_APPOINTMENTS:vidasalud.appointments.events}
+    consumer-groups:
+      audit-trail: ${KAFKA_GROUP_AUDIT_TRAIL:cg-vidasalud-audit-trail}
 management:
   endpoints:
     web:

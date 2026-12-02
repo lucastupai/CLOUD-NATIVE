@@ -5,6 +5,10 @@ services:
       - "8082:8082"
     environment:
       SPRING_PROFILES_ACTIVE: local
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   appointments:
     build: ../../ms-vidasalud-appointments
@@ -19,6 +23,10 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-vidasalud-local}
       RABBITMQ_DIRECT_EXCHANGE: cmd.direct
       RABBITMQ_TOPIC_EXCHANGE: cmd.topic
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - catalog
       - rabbitmq
@@ -29,13 +37,15 @@ services:
       - "8080:8080"
     environment:
       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-d6edb470-bae6-41a0-b8c5-c2f55613b833}
-      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:-2590980d-413c-42a8-a1c7-fc1289f4fb44}
+      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:-2590960d-413c-42a8-a1c7-fc1289f4fb44}
       APPOINTMENTS_URL: http://appointments:8081
       CATALOG_URL: http://catalog:8082
+      ANALYTICS_URL: http://analytics:8086
       CORS_ALLOWED_ORIGINS: http://localhost:4200
     depends_on:
       - appointments
       - catalog
+      - analytics
 
   rabbitmq:
     image: rabbitmq:4.2-management
@@ -71,6 +81,12 @@ services:
       RABBITMQ_QUEUE_ADMISSION_DLQ: q.cmd.admission.dlq
       RABBITMQ_QUEUE_RECORD: q.cmd.record
       RABBITMQ_QUEUE_RECORD_DLQ: q.cmd.record.dlq
+      RABBITMQ_QUEUE_AUDIT: q.evt.appointments.audit
+      RABBITMQ_QUEUE_AUDIT_DLQ: q.evt.appointments.audit.dlq
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -87,6 +103,27 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+
+  analytics:
+    build: ../../ms-vidasalud-analytics
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  kafka-admin:
+    build: ../../ms-vidasalud-kafka-admin
+    ports:
+      - "127.0.0.1:8087:8087"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092,host.docker.internal:9093,host.docker.internal:9094}
+      KAFKA_ADMIN_KEY: ${KAFKA_ADMIN_KEY:-vidasalud-admin-local-2026-key}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   rabbitmq_data:

@@ -10,7 +10,7 @@ spring:
     password: ${RABBITMQ_PASSWORD:vidasalud-local}
 vidasalud:
   admin:
-    api-key: ${RABBIT_ADMIN_KEY:}
+    api-key: ${RABBIT_ADMIN_KEY:vidasalud-admin-local-2026-key}
 management:
   endpoints:
     web:

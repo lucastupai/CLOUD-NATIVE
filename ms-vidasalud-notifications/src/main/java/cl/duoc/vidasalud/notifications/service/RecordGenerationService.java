@@ -1,33 +1,28 @@
 package cl.duoc.vidasalud.notifications.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import cl.duoc.vidasalud.notifications.domain.command.RecordGenerationCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
+/**
+ * Servicio de dominio para la generación de documentos y resúmenes clínicos PDF.
+ * Desacoplado del formato JSON y del transporte RabbitMQ.
+ */
 @Service
 public class RecordGenerationService {
     private static final Logger log = LoggerFactory.getLogger(RecordGenerationService.class);
 
-    public void processRecordGeneration(JsonNode event) {
-        if (event == null || !event.isObject()) {
-            throw new IllegalArgumentException("Payload de registro médico inválido o nulo");
+    public String processRecordGeneration(RecordGenerationCommand command) {
+        if (command == null || command.appointmentId() <= 0) {
+            throw new IllegalArgumentException("Comando de registro clínico inválido o sin appointmentId válido");
         }
-        if (event.path("simulateFailure").asBoolean(false) || event.path("payload").path("simulateFailure").asBoolean(false)) {
-            throw new IllegalArgumentException("Simulación de fallo para prueba de DLQ en flujo de Registro / PDF");
-        }
-
-        JsonNode payload = event.has("payload") ? event.get("payload") : event;
-        String eventType = event.path("type").asText("RECORD_GEN");
-        String eventId = event.path("eventId").asText("N/A");
-        long appointmentId = payload.path("appointmentId").asLong(0);
-        String patientName = payload.path("patientName").asText("Paciente");
-        String docType = payload.path("documentType").asText("COMPROBANTE_RESUMEN_ATENCION");
         String docId = "DOC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
         log.info("[RECORD-SERVICE] Documento PDF generado exitosamente | EventId: {} | Tipo: {} | Cita: #{} | Paciente: '{}' | Documento: {} | DocId: {}",
-                eventId, eventType, appointmentId, patientName, docType, docId);
+                command.eventId(), command.eventType(), command.appointmentId(),
+                command.patientName(), command.documentType(), docId);
+        return docId;
     }
 }

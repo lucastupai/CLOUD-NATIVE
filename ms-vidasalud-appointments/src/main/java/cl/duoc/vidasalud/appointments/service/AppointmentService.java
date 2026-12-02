@@ -3,15 +3,16 @@ package cl.duoc.vidasalud.appointments.service;
 import cl.duoc.vidasalud.appointments.client.CatalogClient;
 import cl.duoc.vidasalud.appointments.domain.Appointment;
 import cl.duoc.vidasalud.appointments.domain.AppointmentStatus;
+import cl.duoc.vidasalud.appointments.domain.event.AppointmentCreatedEvent;
+import cl.duoc.vidasalud.appointments.domain.event.AppointmentStatusChangedEvent;
 import cl.duoc.vidasalud.appointments.dto.AppointmentCreateRequest;
 import cl.duoc.vidasalud.appointments.dto.AppointmentResponse;
 import cl.duoc.vidasalud.appointments.dto.StatusUpdateRequest;
 import cl.duoc.vidasalud.appointments.exception.AppointmentNotFoundException;
 import cl.duoc.vidasalud.appointments.exception.InvalidStatusTransitionException;
 import cl.duoc.vidasalud.appointments.repository.AppointmentRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
-import cl.duoc.vidasalud.appointments.messaging.AppointmentEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumSet;
@@ -19,6 +20,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Servicio de dominio para el ciclo de vida de atenciones médicas.
+ * Mantiene desacoplada la lógica de negocio respecto de RabbitMQ y Kafka
+ * emitiendo únicamente eventos de dominio vía {@link ApplicationEventPublisher}.
+ */
 @Service
 @Transactional
 public class AppointmentService {
@@ -33,12 +39,14 @@ public class AppointmentService {
 
     private final AppointmentRepository repository;
     private final CatalogClient catalogClient;
-    @Autowired(required = false)
-    private AppointmentEventPublisher eventPublisher;
+    private final ApplicationEventPublisher domainEventPublisher;
 
-    public AppointmentService(AppointmentRepository repository, CatalogClient catalogClient) {
+    public AppointmentService(AppointmentRepository repository,
+                              CatalogClient catalogClient,
+                              ApplicationEventPublisher domainEventPublisher) {
         this.repository = repository;
         this.catalogClient = catalogClient;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -70,9 +78,7 @@ public class AppointmentService {
         item.setScheduledAt(request.scheduledAt());
         item.setStatus(AppointmentStatus.SOLICITADA);
         AppointmentResponse response = toResponse(repository.save(item));
-        if (eventPublisher != null) {
-            eventPublisher.publishCreationEvents(response);
-        }
+        domainEventPublisher.publishEvent(new AppointmentCreatedEvent(response));
         return response;
     }
 
@@ -96,9 +102,7 @@ public class AppointmentService {
 
         item.setStatus(target);
         AppointmentResponse response = toResponse(repository.save(item));
-        if (eventPublisher != null) {
-            eventPublisher.publishStatusTransitionEvents(response, current, target);
-        }
+        domainEventPublisher.publishEvent(new AppointmentStatusChangedEvent(response, current, target));
         return response;
     }
 

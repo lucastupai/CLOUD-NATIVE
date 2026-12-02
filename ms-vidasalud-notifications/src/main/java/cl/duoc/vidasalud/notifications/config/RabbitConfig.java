@@ -7,17 +7,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configuración centralizada de RabbitMQ según el caso VidaSalud (EP3):
- * 3 Exchanges: cmd.direct, cmd.topic, cmd.dead.dlx
- * 3 Colas principales: q.cmd.email, q.cmd.admission, q.cmd.record
- * 3 DLQ independientes: q.cmd.email.dlq, q.cmd.admission.dlq, q.cmd.record.dlq
- * Bindings directos, por tópicos y dead-letter.
+ * Configuración centralizada de RabbitMQ:
+ * - Exchanges: cmd.direct (comandos puntuales), cmd.topic (auditoría por patrones), cmd.dead.dlx (DLQ).
+ * - Colas principales con x-dead-letter-exchange y x-dead-letter-routing-key configurados.
+ * - Bindings separados por flujo sin duplicar entregas entre cmd.direct y cmd.topic.
  */
 @Configuration
 @EnableConfigurationProperties(RabbitTopologyProperties.class)
 public class RabbitConfig {
-
-    // --- 1. EXCHANGES ---
 
     @Bean
     public DirectExchange cmdDirectExchange(RabbitTopologyProperties props) {
@@ -34,11 +31,9 @@ public class RabbitConfig {
         return new DirectExchange(props.exchanges().dlx(), true, false);
     }
 
-    // --- 2. COLAS PRINCIPALES Y DLQ (DURABLES) ---
-
     @Bean
     public Queue emailQueue(RabbitTopologyProperties props) {
-        return QueueBuilder.durable(props.queues().email()).build();
+        return durableWithDlx(props.queues().email(), props.exchanges().dlx(), props.routingKeys().emailDlq());
     }
 
     @Bean
@@ -48,7 +43,7 @@ public class RabbitConfig {
 
     @Bean
     public Queue admissionQueue(RabbitTopologyProperties props) {
-        return QueueBuilder.durable(props.queues().admission()).build();
+        return durableWithDlx(props.queues().admission(), props.exchanges().dlx(), props.routingKeys().admissionDlq());
     }
 
     @Bean
@@ -58,7 +53,7 @@ public class RabbitConfig {
 
     @Bean
     public Queue recordQueue(RabbitTopologyProperties props) {
-        return QueueBuilder.durable(props.queues().record()).build();
+        return durableWithDlx(props.queues().record(), props.exchanges().dlx(), props.routingKeys().recordDlq());
     }
 
     @Bean
@@ -66,7 +61,15 @@ public class RabbitConfig {
         return QueueBuilder.durable(props.queues().recordDlq()).build();
     }
 
-    // --- 3. BINDINGS PARA FLUJO DE EMAIL / NOTIFICACIONES PACIENTE ---
+    @Bean
+    public Queue auditQueue(RabbitTopologyProperties props) {
+        return durableWithDlx(props.queues().audit(), props.exchanges().dlx(), props.routingKeys().auditDlq());
+    }
+
+    @Bean
+    public Queue auditDlq(RabbitTopologyProperties props) {
+        return QueueBuilder.durable(props.queues().auditDlq()).build();
+    }
 
     @Bean
     public Binding emailDirectBinding(Queue emailQueue, DirectExchange cmdDirectExchange, RabbitTopologyProperties props) {
@@ -74,16 +77,9 @@ public class RabbitConfig {
     }
 
     @Bean
-    public Binding emailTopicBinding(Queue emailQueue, TopicExchange cmdTopicExchange, RabbitTopologyProperties props) {
-        return BindingBuilder.bind(emailQueue).to(cmdTopicExchange).with(props.routingKeys().emailTopic());
-    }
-
-    @Bean
     public Binding emailDeadLetterBinding(Queue emailDlq, DirectExchange deadLetterExchange, RabbitTopologyProperties props) {
         return BindingBuilder.bind(emailDlq).to(deadLetterExchange).with(props.routingKeys().emailDlq());
     }
-
-    // --- 4. BINDINGS PARA FLUJO DE ADMISIÓN / BOX CLÍNICO ---
 
     @Bean
     public Binding admissionDirectBinding(Queue admissionQueue, DirectExchange cmdDirectExchange, RabbitTopologyProperties props) {
@@ -91,16 +87,9 @@ public class RabbitConfig {
     }
 
     @Bean
-    public Binding admissionTopicBinding(Queue admissionQueue, TopicExchange cmdTopicExchange, RabbitTopologyProperties props) {
-        return BindingBuilder.bind(admissionQueue).to(cmdTopicExchange).with(props.routingKeys().admissionTopic());
-    }
-
-    @Bean
     public Binding admissionDeadLetterBinding(Queue admissionDlq, DirectExchange deadLetterExchange, RabbitTopologyProperties props) {
         return BindingBuilder.bind(admissionDlq).to(deadLetterExchange).with(props.routingKeys().admissionDlq());
     }
-
-    // --- 5. BINDINGS PARA FLUJO DE GENERACIÓN DE REGISTROS / PDF ---
 
     @Bean
     public Binding recordDirectBinding(Queue recordQueue, DirectExchange cmdDirectExchange, RabbitTopologyProperties props) {
@@ -108,19 +97,29 @@ public class RabbitConfig {
     }
 
     @Bean
-    public Binding recordTopicBinding(Queue recordQueue, TopicExchange cmdTopicExchange, RabbitTopologyProperties props) {
-        return BindingBuilder.bind(recordQueue).to(cmdTopicExchange).with(props.routingKeys().recordTopic());
-    }
-
-    @Bean
     public Binding recordDeadLetterBinding(Queue recordDlq, DirectExchange deadLetterExchange, RabbitTopologyProperties props) {
         return BindingBuilder.bind(recordDlq).to(deadLetterExchange).with(props.routingKeys().recordDlq());
     }
 
-    // --- 6. CONVERTIDOR DE MENSAJES JSON ---
+    @Bean
+    public Binding auditTopicBinding(Queue auditQueue, TopicExchange cmdTopicExchange, RabbitTopologyProperties props) {
+        return BindingBuilder.bind(auditQueue).to(cmdTopicExchange).with(props.routingKeys().auditTopic());
+    }
+
+    @Bean
+    public Binding auditDeadLetterBinding(Queue auditDlq, DirectExchange deadLetterExchange, RabbitTopologyProperties props) {
+        return BindingBuilder.bind(auditDlq).to(deadLetterExchange).with(props.routingKeys().auditDlq());
+    }
 
     @Bean
     public Jackson2JsonMessageConverter rabbitJsonConverter() {
         return new Jackson2JsonMessageConverter();
+    }
+
+    private Queue durableWithDlx(String queueName, String dlxExchange, String dlqRoutingKey) {
+        return QueueBuilder.durable(queueName)
+                .withArgument("x-dead-letter-exchange", dlxExchange)
+                .withArgument("x-dead-letter-routing-key", dlqRoutingKey)
+                .build();
     }
 }

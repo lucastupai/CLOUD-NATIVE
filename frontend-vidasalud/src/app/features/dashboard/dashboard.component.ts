@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { Appointment } from '../appointments/models/appointment.model';
 import { AppointmentService } from '../appointments/services/appointment.service';
+import { AnalyticsSummary } from '../analytics/models/analytics.model';
+import { AnalyticsService } from '../analytics/services/analytics.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -39,6 +41,20 @@ import { AppointmentService } from '../appointments/services/appointment.service
           <article class="stat card"><span>En atención</span><strong>{{ count('EN_ATENCION') }}</strong></article>
         </section>
 
+        @if (analyticsSummary) {
+          <section class="card streaming-card">
+            <div class="section-title">
+              <h2>Streaming &amp; Analítica Kafka</h2>
+              <span>Tiempo real</span>
+            </div>
+            <div class="stats stats-inner">
+              <article class="stat-mini"><span>Eventos de citas</span><strong>{{ analyticsSummary.totalAppointmentEvents }}</strong></article>
+              <article class="stat-mini"><span>Métricas procesadas</span><strong>{{ analyticsSummary.totalMetricEvents }}</strong></article>
+              <article class="stat-mini"><span>Reservas de box</span><strong>{{ analyticsSummary.boxReservations }}</strong></article>
+            </div>
+          </section>
+        }
+
         <section class="card recent">
           <div class="section-title">
             <h2>Atenciones recientes</h2>
@@ -74,20 +90,30 @@ import { AppointmentService } from '../appointments/services/appointment.service
     .stat { padding:20px; display:grid; gap:8px; }
     .stat span { color:#64748b; font-size:13px; font-weight:700; }
     .stat strong { font-size:32px; color:#17324d; }
+    .streaming-card { margin-bottom:22px; }
+    .stats-inner { grid-template-columns:repeat(3,1fr); padding:0 20px 20px; margin-bottom:0; }
+    .stat-mini { background:#f8fafc; border:1px solid #e6edf5; border-radius:12px; padding:16px; display:grid; gap:6px; }
+    .stat-mini span { color:#64748b; font-size:12px; font-weight:700; }
+    .stat-mini strong { font-size:26px; color:#0d6efd; }
     .recent { padding:6px 0 0; overflow:hidden; }
     .section-title { display:flex; align-items:center; justify-content:space-between; padding:18px 20px 10px; }
     .section-title h2 { margin:0; font-size:18px; }
     .section-title span { color:#94a3b8; font-size:12px; }
-    @media (max-width:800px){ .stats { grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:800px){ .stats, .stats-inner { grid-template-columns:repeat(2,1fr); } }
   `]
 })
 export class DashboardComponent implements OnInit {
   appointments: Appointment[] = [];
+  analyticsSummary: AnalyticsSummary | null = null;
   rolesText = 'Usuario autenticado';
   loading = true;
   errorMessage = '';
 
-  constructor(public readonly auth: AuthService, private readonly appointmentsService: AppointmentService) {}
+  constructor(
+    public readonly auth: AuthService,
+    private readonly appointmentsService: AppointmentService,
+    private readonly analyticsService: AnalyticsService
+  ) {}
 
   ngOnInit(): void {
     void this.loadRoles();
@@ -118,5 +144,11 @@ export class DashboardComponent implements OnInit {
   private async loadRoles(): Promise<void> {
     const roles = await this.auth.getRoles().catch(() => []);
     this.rolesText = roles.length ? roles.join(' · ') : 'Usuario autenticado';
+    if (roles.includes('ADMIN') || roles.includes('RECEPCIONISTA')) {
+      this.analyticsService.getSummary().subscribe({
+        next: summary => this.analyticsSummary = summary,
+        error: () => { this.analyticsSummary = null; }
+      });
+    }
   }
 }

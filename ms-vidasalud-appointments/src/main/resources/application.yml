@@ -12,6 +12,22 @@ spring:
     password: ${RABBITMQ_PASSWORD:vidasalud-local}
     publisher-confirm-type: correlated
     publisher-returns: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092,localhost:9093,localhost:9094}
+    admin:
+      fail-fast: false
+      auto-create: ${KAFKA_AUTO_CREATE:true}
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        enable.idempotence: true
+        linger.ms: 10
+        batch.size: 16384
+        compression.type: snappy
+        spring.json.add.type.headers: false
 vidasalud:
   messaging:
     enabled: ${RABBITMQ_ENABLED:true}
@@ -20,6 +36,18 @@ vidasalud:
     email-routing-key: email.send
     admission-routing-key: admission.ticket
     record-routing-key: record.gen
+  kafka:
+    enabled: ${KAFKA_ENABLED:true}
+    topics:
+      appointments-events: ${KAFKA_TOPIC_APPOINTMENTS:vidasalud.appointments.events}
+      analytics-metrics: ${KAFKA_TOPIC_METRICS:vidasalud.analytics.metrics}
+    topic-defaults:
+      partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+      replication-factor: ${KAFKA_TOPIC_REPLICATION_FACTOR:3}
+      min-in-sync-replicas: ${KAFKA_TOPIC_MIN_ISR:2}
+      appointments-retention-ms: ${KAFKA_APPOINTMENTS_RETENTION_MS:604800000}
+      metrics-retention-ms: ${KAFKA_METRICS_RETENTION_MS:2592000000}
+      cleanup-policy: ${KAFKA_TOPIC_CLEANUP_POLICY:delete}
 services:
   catalog:
     base-url: ${CATALOG_URL:http://localhost:8082}

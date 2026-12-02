@@ -18,4 +18,10 @@ public class RestClientConfig {
                                  @Value("${services.catalog.base-url}") String baseUrl) {
         return builder.baseUrl(baseUrl).build();
     }
+
+    @Bean("analyticsRestClient")
+    RestClient analyticsRestClient(RestClient.Builder builder,
+                                   @Value("${services.analytics.base-url}") String baseUrl) {
+        return builder.baseUrl(baseUrl).build();
+    }
 }

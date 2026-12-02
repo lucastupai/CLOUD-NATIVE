@@ -2,11 +2,13 @@ package cl.duoc.vidasalud.catalog.service;
 
 import cl.duoc.vidasalud.catalog.domain.Box;
 import cl.duoc.vidasalud.catalog.domain.MedicalService;
+import cl.duoc.vidasalud.catalog.domain.event.BoxReservedEvent;
 import cl.duoc.vidasalud.catalog.dto.*;
 import cl.duoc.vidasalud.catalog.exception.NoSlotsAvailableException;
 import cl.duoc.vidasalud.catalog.exception.ResourceNotFoundException;
 import cl.duoc.vidasalud.catalog.repository.BoxRepository;
 import cl.duoc.vidasalud.catalog.repository.MedicalServiceRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,10 +19,14 @@ import java.util.List;
 public class CatalogService {
     private final MedicalServiceRepository serviceRepository;
     private final BoxRepository boxRepository;
+    private final ApplicationEventPublisher domainEventPublisher;
 
-    public CatalogService(MedicalServiceRepository serviceRepository, BoxRepository boxRepository) {
+    public CatalogService(MedicalServiceRepository serviceRepository,
+                          BoxRepository boxRepository,
+                          ApplicationEventPublisher domainEventPublisher) {
         this.serviceRepository = serviceRepository;
         this.boxRepository = boxRepository;
+        this.domainEventPublisher = domainEventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +77,9 @@ public class CatalogService {
             throw new NoSlotsAvailableException(id);
         }
         entity.setAvailableSlots(entity.getAvailableSlots() - 1);
-        return toBoxResponse(boxRepository.save(entity));
+        BoxResponse response = toBoxResponse(boxRepository.save(entity));
+        domainEventPublisher.publishEvent(new BoxReservedEvent(response));
+        return response;
     }
 
     private MedicalServiceResponse toServiceResponse(MedicalService entity) {

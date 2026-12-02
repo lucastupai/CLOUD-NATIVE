@@ -17,7 +17,7 @@ public class AdminKeyFilter extends OncePerRequestFilter {
     private final byte[] secret;
 
     public AdminKeyFilter(@Value("${vidasalud.admin.api-key}") String secret) {
-        if (secret.length() < 24) {
+        if (secret == null || secret.length() < 24) {
             throw new IllegalArgumentException("RABBIT_ADMIN_KEY debe tener al menos 24 caracteres");
         }
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
@@ -32,18 +32,10 @@ public class AdminKeyFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Si se provee cabecera X-Admin-Key en cualquier endpoint, o si la ruta es /api/rabbit-admin/*
         String supplied = request.getHeader("X-Admin-Key");
-        if (path.startsWith("/api/rabbit-admin")) {
-            if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "X-Admin-Key faltante o no válida");
-                return;
-            }
-        } else if (supplied != null) {
-            if (!MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "X-Admin-Key no válida");
-                return;
-            }
+        if (supplied == null || !MessageDigest.isEqual(secret, supplied.getBytes(StandardCharsets.UTF_8))) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "X-Admin-Key faltante o no válida");
+            return;
         }
 
         chain.doFilter(request, response);
