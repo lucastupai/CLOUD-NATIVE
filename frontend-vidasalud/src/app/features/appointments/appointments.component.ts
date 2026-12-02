@@ -74,17 +74,17 @@ import { Box, MedicalService } from '../catalog/models/catalog.model';
                     <td>
                       @if (canManageStatuses) {
                         <div class="actions">
-                          <select class="mini-select" #statusSelect>
+                          <select class="mini-select" [value]="getTargetStatus(item)" (change)="onTargetStatusChange(item.id, $event)">
                             @for (status of nextStatuses(item.status); track status) { <option [value]="status">{{ status }}</option> }
                           </select>
-                          @if (statusSelect.value === 'CONFIRMADA') {
+                          @if (getTargetStatus(item) === 'CONFIRMADA') {
                             <select class="mini-select" #boxSelect>
                               <option value="">Box</option>
                               @for (box of availableBoxes(item.serviceId); track box.id) { <option [value]="box.id">{{ box.name }} ({{ box.availableSlots }})</option> }
                             </select>
-                            <button class="btn btn-secondary" type="button" (click)="changeStatus(item, statusSelect.value, boxSelect.value)">Aplicar</button>
+                            <button class="btn btn-secondary" type="button" (click)="changeStatus(item, getTargetStatus(item), boxSelect.value)">Aplicar</button>
                           } @else {
-                            <button class="btn btn-secondary" type="button" [disabled]="nextStatuses(item.status).length === 0" (click)="changeStatus(item, statusSelect.value)">Aplicar</button>
+                            <button class="btn btn-secondary" type="button" [disabled]="nextStatuses(item.status).length === 0" (click)="changeStatus(item, getTargetStatus(item))">Aplicar</button>
                           }
                         </div>
                       } @else {
@@ -131,6 +131,7 @@ export class AppointmentsComponent implements OnInit {
   errorMessage = '';
   successMessage = '';
   selectedStatus: AppointmentStatus | '' = '';
+  selectedNextStatus: Record<number, string> = {};
   readonly statuses: AppointmentStatus[] = ['SOLICITADA', 'CONFIRMADA', 'EN_ESPERA', 'EN_ATENCION', 'CERRADA', 'CANCELADA'];
 
   readonly form = this.fb.nonNullable.group({
@@ -165,12 +166,28 @@ export class AppointmentsComponent implements OnInit {
   loadAppointments(): void {
     this.errorMessage = '';
     this.appointmentsService.list(this.selectedStatus).subscribe({
-      next: items => this.appointments = items ?? [],
+      next: items => {
+        this.appointments = items ?? [];
+        this.selectedNextStatus = {};
+      },
       error: () => {
         this.errorMessage = 'No fue posible cargar las atenciones.';
         this.appointments = [];
       }
     });
+  }
+
+  getTargetStatus(item: Appointment): string {
+    const allowed = this.nextStatuses(item.status);
+    const chosen = this.selectedNextStatus[item.id];
+    if (chosen && allowed.includes(chosen as AppointmentStatus)) {
+      return chosen;
+    }
+    return allowed[0] ?? '';
+  }
+
+  onTargetStatusChange(appointmentId: number, event: Event): void {
+    this.selectedNextStatus[appointmentId] = (event.target as HTMLSelectElement).value;
   }
 
   createAppointment(): void {
@@ -191,7 +208,10 @@ export class AppointmentsComponent implements OnInit {
         this.showForm = false;
         this.loadAppointments();
       },
-      error: error => this.errorMessage = error?.error?.message ?? 'No fue posible crear la atención.',
+      error: error => {
+        this.errorMessage = error?.error?.message ?? 'No fue posible crear la atención.';
+        this.saving = false;
+      },
       complete: () => this.saving = false
     });
   }

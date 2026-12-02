@@ -7,6 +7,6 @@
     redirectUri: 'http://localhost:4200',
     postLogoutRedirectUri: 'http://localhost:4200/login'
   },
-  apiBaseUrl: 'http://localhost:8080',
+  apiBaseUrl: 'http://localhost:8088',
   apiScope: 'api://2590980d-413c-42a8-a1c7-fc1289f4fb44/access_as_user'
 };

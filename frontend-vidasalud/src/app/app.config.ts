@@ -51,11 +51,13 @@ export function MSALInterceptorConfigFactory(): MsalInterceptorConfiguration {
   protectedResourceMap.set(`${environment.apiBaseUrl}/api/*`, [targetScope]);
   protectedResourceMap.set(`${environment.apiBaseUrl}/api/catalog/*`, [targetScope]);
   protectedResourceMap.set(`${environment.apiBaseUrl}/api/appointments/*`, [targetScope]);
+  protectedResourceMap.set(`${environment.apiBaseUrl}/api/analytics/*`, [targetScope]);
   protectedResourceMap.set(`${environment.apiBaseUrl}/api`, [targetScope]);
-  protectedResourceMap.set('http://localhost:8080/api/*', [targetScope]);
-  protectedResourceMap.set('http://localhost:8080/api/catalog/*', [targetScope]);
-  protectedResourceMap.set('http://localhost:8080/api/appointments/*', [targetScope]);
-  protectedResourceMap.set('http://localhost:8080/api', [targetScope]);
+  protectedResourceMap.set('http://localhost:8088/api/*', [targetScope]);
+  protectedResourceMap.set('http://localhost:8088/api/catalog/*', [targetScope]);
+  protectedResourceMap.set('http://localhost:8088/api/appointments/*', [targetScope]);
+  protectedResourceMap.set('http://localhost:8088/api/analytics/*', [targetScope]);
+  protectedResourceMap.set('http://localhost:8088/api', [targetScope]);
 
   return {
     interactionType: InteractionType.Redirect,
