@@ -55,10 +55,13 @@ export class LoginComponent {
 
     this.auth.login().subscribe({
     next: () => void this.router.navigate(['/dashboard']),
-    error: (err) => {  // <--- Agrega el parámetro 'err' aquí
+    error: (err) => {
     this.loading = false;
-    console.error('Error detallado de MSAL:', err); // <--- Agrega este console.error
-    this.errorMessage = 'No fue posible iniciar sesión. Verifica la configuración de Microsoft Entra ID.';
+    console.error('Error detallado de MSAL:', err);
+    const detail = err?.errorMessage || err?.message || '';
+    this.errorMessage = detail
+      ? `No fue posible iniciar sesión: ${detail}`
+      : 'No fue posible iniciar sesión. Verifica la configuración de Microsoft Entra ID.';
   },
   complete: () => this.loading = false
 });
